@@ -1,0 +1,199 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local player = Players.LocalPlayer
+local checkpointPosition = nil
+
+local language = "ru" -- по умолчанию русский
+
+-- Звуковой эффект
+local function playSound(pitch)
+	local sound = Instance.new("Sound")
+	sound.SoundId = "rbxassetid://6026984224"
+	sound.Volume = 1
+	sound.Pitch = pitch or 1
+	sound.Parent = workspace
+	sound:Play()
+	game:GetService("Debris"):AddItem(sound, 2)
+end
+
+-- Эффект телепорта
+local function teleportEffect(char)
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local effect = Instance.new("ParticleEmitter")
+	effect.Texture = "rbxassetid://243660364"
+	effect.Rate = 1000
+	effect.Lifetime = NumberRange.new(0.3)
+	effect.Speed = NumberRange.new(5)
+	effect.Parent = root
+	game:GetService("Debris"):AddItem(effect, 1)
+end
+
+-- Выбор языка
+local function showLanguageMenu(callback)
+	local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+	gui.Name = "LanguageMenu"
+	gui.ResetOnSpawn = false
+
+	local frame = Instance.new("Frame", gui)
+	frame.Size = UDim2.new(0, 300, 0, 180)
+	frame.Position = UDim2.new(0.5, -150, 0.5, -90)
+	frame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
+	local title = Instance.new("TextLabel", frame)
+	title.Size = UDim2.new(1, 0, 0, 40)
+	title.Position = UDim2.new(0, 0, 0, 10)
+	title.BackgroundTransparency = 1
+	title.Text = "🌍 Choose Language / Выберите язык"
+	title.Font = Enum.Font.GothamBold
+	title.TextColor3 = Color3.fromRGB(0, 255, 255)
+	title.TextSize = 18
+
+	local function makeBtn(txt, posY, onClick)
+		local btn = Instance.new("TextButton", frame)
+		btn.Size = UDim2.new(0.8, 0, 0, 40)
+		btn.Position = UDim2.new(0.1, 0, 0, posY)
+		btn.Text = txt
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 20
+		btn.TextColor3 = Color3.new(1,1,1)
+		btn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+		btn.MouseButton1Click:Connect(onClick)
+	end
+
+	makeBtn("🇷🇺 Русский", 60, function()
+		language = "ru"
+		gui:Destroy()
+		callback()
+	end)
+
+	makeBtn("🇬🇧 English", 110, function()
+		language = "en"
+		gui:Destroy()
+		callback()
+	end)
+end
+
+-- Основное меню чекпоинтов
+local function createCheckpointMenu()
+	if player:FindFirstChild("PlayerGui"):FindFirstChild("CheckpointMenu") then
+		player.PlayerGui.CheckpointMenu:Destroy()
+	end
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "CheckpointMenu"
+	gui.ResetOnSpawn = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.new(0, 250, 0, 180)
+	frame.Position = UDim2.new(0, 30, 0, 100)
+	frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+	frame.Active = true
+	frame.Draggable = true
+	frame.Parent = gui
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
+	local stroke = Instance.new("UIStroke", frame)
+	stroke.Thickness = 2
+	stroke.Color = Color3.fromRGB(0, 200, 255)
+
+	local title = Instance.new("TextLabel", frame)
+	title.Size = UDim2.new(1, -40, 0, 30)
+	title.Position = UDim2.new(0, 10, 0, 0)
+	title.Text = (language == "ru") and "🚩 Чекпоинт Меню" or "🚩 Checkpoint Menu"
+	title.Font = Enum.Font.GothamBold
+	title.TextColor3 = Color3.fromRGB(0, 255, 255)
+	title.BackgroundTransparency = 1
+	title.TextSize = 20
+	title.TextXAlignment = Enum.TextXAlignment.Left
+
+	local toggleButton = Instance.new("TextButton", frame)
+	toggleButton.Size = UDim2.new(0, 30, 0, 30)
+	toggleButton.Position = UDim2.new(1, -35, 0, 0)
+	toggleButton.Text = "⬅"
+	toggleButton.Font = Enum.Font.GothamBold
+	toggleButton.TextSize = 18
+	toggleButton.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+	toggleButton.TextColor3 = Color3.new(1, 1, 1)
+	Instance.new("UICorner", toggleButton).CornerRadius = UDim.new(0, 8)
+
+	local contentVisible = true
+
+	local buttonsFrame = Instance.new("Frame", frame)
+	buttonsFrame.Size = UDim2.new(1, 0, 1, -40)
+	buttonsFrame.Position = UDim2.new(0, 0, 0, 40)
+	buttonsFrame.BackgroundTransparency = 1
+
+	local function makeButton(text, posY, callback)
+		local btn = Instance.new("TextButton", buttonsFrame)
+		btn.Size = UDim2.new(0.85, 0, 0, 40)
+		btn.Position = UDim2.new(0.075, 0, 0, posY)
+		btn.Text = text
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 18
+		btn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+		btn.TextColor3 = Color3.new(1,1,1)
+		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+		btn.MouseButton1Click:Connect(callback)
+	end
+
+	makeButton((language == "ru") and "🧿 Поставить чекпоинт" or "🧿 Set Checkpoint", 0, function()
+		local char = player.Character
+		if char and char:FindFirstChild("HumanoidRootPart") then
+			checkpointPosition = char.HumanoidRootPart.Position
+			playSound(1)
+			game.StarterGui:SetCore("SendNotification", {
+				Title = (language == "ru") and "Чекпоинт" or "Checkpoint",
+				Text = (language == "ru") and "✅ Установлен!" or "✅ Set!",
+				Duration = 2
+			})
+		end
+	end)
+
+	makeButton((language == "ru") and "↩ Вернуться к чекпоинту" or "↩ Return to Checkpoint", 50, function()
+		local char = player.Character
+		if checkpointPosition and char and char:FindFirstChild("HumanoidRootPart") then
+			playSound(1.2)
+			teleportEffect(char)
+			wait(0.2)
+			char:MoveTo(checkpointPosition + Vector3.new(0, 3, 0))
+		end
+	end)
+
+	toggleButton.MouseButton1Click:Connect(function()
+		contentVisible = not contentVisible
+		toggleButton.Text = contentVisible and "⬅" or "➡"
+		local goalSize = contentVisible and UDim2.new(0, 250, 0, 180) or UDim2.new(0, 120, 0, 40)
+		TweenService:Create(frame, TweenInfo.new(0.3), {Size = goalSize}):Play()
+		for _, child in ipairs(buttonsFrame:GetChildren()) do
+			if child:IsA("TextButton") then
+				child.Visible = contentVisible
+			end
+		end
+	end)
+
+	-- Плавная анимация
+	frame.Position = UDim2.new(0, -300, 0, 100)
+	TweenService:Create(frame, TweenInfo.new(0.5), {Position = UDim2.new(0, 30, 0, 100)}):Play()
+end
+
+-- Перезапуск меню после смерти
+player.CharacterAdded:Connect(function(char)
+	createCheckpointMenu()
+
+	char:WaitForChild("Humanoid").Died:Connect(function()
+		if checkpointPosition then
+			repeat wait() until player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			wait(0.2)
+			playSound(1.5)
+			teleportEffect(player.Character)
+			player.Character:MoveTo(checkpointPosition + Vector3.new(0, 3, 0))
+		end
+	end)
+end)
+
+-- Запуск: сначала выбор языка
+showLanguageMenu(function()
+	createCheckpointMenu()
+end)
